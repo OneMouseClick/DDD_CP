@@ -1,0 +1,36 @@
+package miit.cp.fastfoodnetwork.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+@AnalyzeClasses(packages = "miit.cp.fastfoodnetwork")
+class PurchasingArchitectureTest {
+
+    @ArchTest
+    static final ArchRule domainIsIndependentOfInfrastructure =
+            noClasses()
+                    .that().resideInAPackage("..purchasing.domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework..",
+                            "jakarta.persistence..",
+                            "java.sql..",
+                            "..purchasing.application..",
+                            "..purchasing.infrastructure..");
+
+    @ArchTest
+    static final ArchRule applicationDoesNotDependOnInfrastructure =
+            noClasses()
+                    .that().resideInAPackage("..purchasing.application..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("..purchasing.infrastructure..");
+
+    @ArchTest
+    static final ArchRule webControllersDoNotAccessRepositoriesDirectly =
+            noClasses()
+                    .that().resideInAPackage("..purchasing.infrastructure.web..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("..purchasing.infrastructure.repository..");
+}
