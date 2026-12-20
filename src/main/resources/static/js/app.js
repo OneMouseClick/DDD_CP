@@ -5,7 +5,7 @@ const state = {
     supplyOrders: [],
     deliveries: [],
     stockItems: [],
-    alerts: [],
+
     orders: [],
     kitchenOrders: [],
 };
@@ -25,7 +25,7 @@ function escapeHtml(value) {
 function formatDate(value) {
     if (!value) return '—';
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ru-RU');
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ru-RU', {timeZone:'Europe/Moscow', dateStyle:'short', timeStyle:'short'});
 }
 
 function formatMoney(value) {
@@ -39,9 +39,11 @@ function formatQuantity(value) {
 }
 
 function todayIso() {
-    const now = new Date();
-    const offset = now.getTimezoneOffset();
-    return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' });
+}
+
+function shortId(id) {
+    return `<span title="${escapeHtml(id)}">№${escapeHtml(id.slice(0,8))}</span>`;
 }
 
 let toastTimer;
@@ -142,6 +144,7 @@ function renderBadge(status) {
 function setBusy(button, busy) {
     if (!button) return;
     button.disabled = busy;
+    if (button.querySelector('svg')) return;
     button.dataset.originalText ??= button.textContent;
     button.textContent = busy ? 'Загрузка…' : button.dataset.originalText;
 }
@@ -203,7 +206,7 @@ function renderSupplyOrders() {
                 <div class="item-head">
                     <div>
                         <div class="item-title">${escapeHtml(order.supplierName)}</div>
-                        <div class="item-subtitle">ID: ${escapeHtml(order.id)} · создан ${formatDate(order.createdAt)}</div>
+                        <div class="item-subtitle">${shortId(order.id)} · создан ${formatDate(order.createdAt)}</div>
                     </div>
                     ${renderBadge(order.status)}
                 </div>
@@ -251,8 +254,8 @@ function renderDeliveries() {
             <div class="item-card">
                 <div class="item-head">
                     <div>
-                        <div class="item-title">Поставка ${escapeHtml(delivery.id)}</div>
-                        <div class="item-subtitle">Заказ: ${escapeHtml(delivery.supplyOrderId)} · создана ${formatDate(delivery.createdAt)}</div>
+                        <div class="item-title">Поставка ${shortId(delivery.id)}</div>
+                        <div class="item-subtitle">Заказ ${shortId(delivery.supplyOrderId)} · создана ${formatDate(delivery.createdAt)}</div>
                     </div>
                     ${renderBadge(delivery.status)}
                 </div>
@@ -290,32 +293,28 @@ function renderDeliveries() {
 }
 
 function renderInventory() {
-    const alertsContainer = $('#inventory-alerts');
-    $('#inventory-alerts-count').textContent = state.alerts.length;
-    alertsContainer.innerHTML = state.alerts.length
-        ? state.alerts.map(alert => `
-            <div class="table-line">
-                <span class="grow">Продукт ${escapeHtml(alert.productId)}</span>
-                <span>Остаток: ${formatQuantity(alert.availableQuantity)}</span>
-                <span>Порог: ${formatQuantity(alert.threshold)}</span>
-                <span class="muted">${formatDate(alert.occurredAt)}</span>
-            </div>
-        `).join('')
-        : '<div class="empty">Критических остатков нет.</div>';
-
+    $('#inventory-alerts').innerHTML = state.stockItems
+        .filter(i => Number(i.availableQuantity) < Number(i.criticalThreshold))
+        .map(i => `<div class="warning">
+            <strong>Пополнить · ${escapeHtml(i.productName)}</strong>
+            <span class="grow">Осталось ${formatQuantity(i.availableQuantity)} ${escapeHtml(i.unit)} · порог ${formatQuantity(i.criticalThreshold)}</span>
+            <button data-action="restock" data-id="${i.productId}">К закупке →</button>
+        </div>`).join('');
+    const query = $('#search').value.trim().toLowerCase();
+    const items = state.stockItems.filter(i => i.productName.toLowerCase().includes(query));
+    $('#stock-items-count').textContent = items.length;
     const container = $('#stock-items-list');
-    $('#stock-items-count').textContent = state.stockItems.length;
-    if (!state.stockItems.length) {
-        container.innerHTML = '<div class="empty">Запасов пока нет. Примите поставку в разделе закупок.</div>';
+    if (!items.length) {
+        container.innerHTML = query ? '<div class="empty">Ничего не найдено</div>'
+            : '<div class="empty">Пока нет запасов</div>';
         return;
     }
-
-    container.innerHTML = state.stockItems.map(item => {
+    container.innerHTML = items.map(item => {
         const batches = item.batches.map(batch => `
             <div class="table-line">
-                <span class="grow">Партия ${escapeHtml(batch.id)} · до ${escapeHtml(batch.expiryDate || '—')}</span>
+                <span class="grow">Партия ${shortId(batch.id)} · до ${escapeHtml(batch.expiryDate || '—')}</span>
                 <span>${formatQuantity(batch.quantity)} ${escapeHtml(item.unit)}</span>
-                ${renderBadge(batch.status)}
+                ${renderBadge(batch.quantity > 0 && batch.expiryDate < todayIso() ? 'EXPIRED' : batch.status)}
                 <button class="btn btn-sm" data-action="inventory-count-batch" data-product-id="${escapeHtml(item.productId)}" data-batch-id="${escapeHtml(batch.id)}" data-quantity="${escapeHtml(batch.quantity)}">Учесть</button>
             </div>
         `).join('');
@@ -335,7 +334,10 @@ function renderInventory() {
                 <div class="item-body">
                     <div class="table-like">${batches || '<div class="empty">Партий нет.</div>'}</div>
                     <div class="item-row">
-                        <button class="btn btn-sm btn-primary" data-action="inventory-take-count" data-product-id="${escapeHtml(item.productId)}">Зафиксировать инвентаризацию</button>
+                        <button class="btn btn-sm btn-primary" data-action="inventory-take-count" data-product-id="${escapeHtml(item.productId)}">Новый подсчёт</button>
+                        <button data-action="counts" data-id="${item.productId}">Сохранённые подсчёты</button>
+                    </div>
+                    <div id="counts-${item.productId}">
                     </div>
                 </div>
             </div>
@@ -360,7 +362,7 @@ function renderOrderCard(order) {
         ? order.items.map(item => `
             <div class="table-line">
                 <span class="grow">${escapeHtml(item.dishName)} × ${escapeHtml(item.quantity)} = ${formatMoney(Number(item.unitPrice) * item.quantity)}</span>
-                ${renderBadge(item.prepared ? 'READY' : 'COOKING')}
+                ${item.prepared ? renderBadge('READY') : ''}
                 ${order.status === 'DRAFT' ? `
                     <input type="number" min="1" step="1" value="${escapeHtml(item.quantity)}" data-order-item-quantity="${escapeHtml(item.id)}" aria-label="Количество">
                     <button class="btn btn-sm" data-action="orders-change-item" data-order-id="${escapeHtml(order.id)}" data-item-id="${escapeHtml(item.id)}">Изменить</button>
@@ -377,7 +379,7 @@ function renderOrderCard(order) {
         <div class="item-card">
             <div class="item-head">
                 <div>
-                    <div class="item-title">Заказ ${escapeHtml(order.id)}</div>
+                    <div class="item-title">Заказ ${shortId(order.id)}</div>
                     <div class="item-subtitle">Создан ${formatDate(order.createdAt)} · сумма ${formatMoney(order.totalAmount)}</div>
                 </div>
                 ${renderBadge(order.status)}
@@ -412,15 +414,23 @@ function renderOrderCard(order) {
 }
 
 function renderOrders() {
-    $('#orders-count').textContent = state.orders.length;
-    $('#orders-list').innerHTML = state.orders.length
-        ? state.orders.map(renderOrderCard).join('')
+    const drafts = state.orders.filter(o => o.status === 'DRAFT');
+    $('#draft-count').textContent = drafts.length;
+    $('#draft-list').innerHTML = drafts.map(renderOrderCard).join('') || '<div class="empty">Нет черновиков</div>';
+    const history = state.orders.filter(o => ['COMPLETED','CANCELLED'].includes(o.status));
+    $('#orders-count').textContent = history.length;
+    $('#orders-list').innerHTML = history.length
+        ? history.map(renderOrderCard).join('')
         : '<div class="empty">Заказов пока нет.</div>';
 
     $('#kitchen-orders-count').textContent = state.kitchenOrders.length;
     $('#kitchen-orders-list').innerHTML = state.kitchenOrders.length
         ? state.kitchenOrders.map(renderOrderCard).join('')
         : '<div class="empty">Кухонная доска пуста.</div>';
+}
+
+function newestFirst(a,b) {
+    return Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 
 async function loadPurchasing() {
@@ -432,8 +442,8 @@ async function loadPurchasing() {
     ]);
     state.suppliers = suppliers;
     state.products = products;
-    state.supplyOrders = supplyOrders;
-    state.deliveries = deliveries;
+    state.supplyOrders = supplyOrders.sort(newestFirst);
+    state.deliveries = deliveries.sort(newestFirst);
     $('#supplier-select').innerHTML = optionList(suppliers, 'name', 'id', 'Нет поставщиков');
     renderReferenceLists();
     renderSupplyOrders();
@@ -441,12 +451,7 @@ async function loadPurchasing() {
 }
 
 async function loadInventory() {
-    const [stockItems, alerts] = await Promise.all([
-        api('/api/inventory/stock'),
-        api('/api/inventory/critical-alerts'),
-    ]);
-    state.stockItems = stockItems;
-    state.alerts = alerts;
+    state.stockItems = await api('/api/inventory/stock');
     renderInventory();
 }
 
@@ -457,7 +462,7 @@ async function loadOrders() {
         api('/api/kitchen/board'),
     ]);
     state.dishes = dishes;
-    state.orders = orders;
+    state.orders = orders.sort(newestFirst);
     state.kitchenOrders = kitchenOrders;
     renderMenu();
     renderOrders();
@@ -522,6 +527,30 @@ document.addEventListener('click', async event => {
     const id = button.dataset.id;
 
     await runAction(button, async () => {
+        if (action === 'counts') {
+            const counts = await api(`/api/inventory/stock/${id}/inventory-counts`);
+            const stock = state.stockItems.find(i => i.productId === id);
+            $('#counts-' + id).innerHTML = counts.map(c => `
+                <div class="table-line"><span class="grow">${formatDate(c.takenAt)} ·
+                    ${c.lines.map(l => shortId(l.batchId) + ' ' + formatQuantity(l.countedQuantity)).join(', ')}</span>
+                    ${c.status === 'ADJUSTED' ? 'Применён' : c.stockVersion !== stock.version ? 'Устарел'
+                        : `<button data-action="adjust" data-id="${c.id}">Применить</button>`}</div>`).join('')
+                || '<div class="empty">Подсчётов нет</div>';
+            return;
+        }
+        if (action === 'adjust') {
+            await api(`/api/inventory/inventory-counts/${id}/adjust`, {method:'POST'});
+            return loadInventory();
+        }
+        if (action === 'restock') {
+            const product = state.stockItems.find(i => i.productId === id);
+            $('[data-tab="purchasing"]').click();
+            $('#restock').value = id;
+            $('#restock').textContent = 'К закупке · ' + product.productName + ' ×';
+            $('#restock').hidden = false;
+            window.scrollTo(0,0);
+            return;
+        }
         if (action === 'purchasing-refresh') return loadPurchasing();
         if (action === 'inventory-refresh') return loadInventory();
         if (action === 'orders-refresh') return loadOrders();
@@ -530,8 +559,14 @@ document.addEventListener('click', async event => {
         if (action === 'purchasing-create-order') {
             const supplierId = $('#supplier-select').value;
             if (!supplierId) throw new Error('Сначала добавьте поставщика');
-            await api('/api/purchasing/supply-orders', { method: 'POST', body: { supplierId } });
+            const draft = await api('/api/purchasing/supply-orders', { method: 'POST', body: { supplierId } });
             await loadPurchasing();
+            const select = $(`[data-add-product="${draft.id}"]`);
+            if (select && !$('#restock').hidden) {
+                select.value = $('#restock').value;
+                $('#restock').hidden = true;
+                select.focus();
+            }
             return;
         }
         if (action === 'purchasing-add-line') {
@@ -723,7 +758,7 @@ document.addEventListener('click', async event => {
             await loadOrders();
             return;
         }
-    }, 'Готово');
+    });
 });
 
 $('#analytics-form').addEventListener('submit', async event => {
@@ -735,6 +770,8 @@ $('#analytics-form').addEventListener('submit', async event => {
     }
 });
 
+$('#search').addEventListener('input', renderInventory);
+$('#restock').onclick = event => event.target.hidden = true;
 setupTabs();
 
 (async () => {

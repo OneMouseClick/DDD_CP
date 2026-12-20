@@ -31,9 +31,13 @@ public class StockItemJpaEntity {
     @Column(name = "critical_threshold", nullable = false, precision = 19, scale = 3)
     private BigDecimal criticalThreshold;
 
-    @Version
     @Column(nullable = false)
     private long version;
+
+    // Версия подсчёта меняется и при изменении только дочерней партии.
+    @Version
+    @Column(name = "lock_version", nullable = false)
+    private Long lockVersion;
 
     @OneToMany(mappedBy = "stockItem", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
@@ -46,23 +50,16 @@ public class StockItemJpaEntity {
     static StockItemJpaEntity fromDomain(
             miit.cp.fastfoodnetwork.inventory.domain.StockItem item) {
         StockItemJpaEntity entity = new StockItemJpaEntity();
-        entity.updateFromDomain(item, true);
+        entity.updateFromDomain(item);
         return entity;
     }
 
     void updateFromDomain(miit.cp.fastfoodnetwork.inventory.domain.StockItem item) {
-        updateFromDomain(item, false);
-    }
-
-    private void updateFromDomain(
-            miit.cp.fastfoodnetwork.inventory.domain.StockItem item, boolean newEntity) {
         productId = item.getProductId();
         productName = item.getProductName();
         unit = item.getUnit();
         criticalThreshold = item.getCriticalThreshold().value();
-        if (newEntity) {
-            version = item.getVersion();
-        }
+        version = item.getVersion();
         replaceBatches(item);
     }
 

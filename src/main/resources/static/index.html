@@ -7,50 +7,34 @@
     <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-<header class="topbar">
-    <div>
-        <h1>FastFood Network</h1>
-        <p class="muted">Единое веб-приложение ресторанной сети</p>
-    </div>
-    <span class="badge badge-neutral">FastFood Network</span>
-</header>
-
+<aside>
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13a11 9 0 0 1 22 0Z M4 18h24 M5 23h22q0 5-5 5H10q-5 0-5-5Z"/></svg>FastFood Network</div>
 <nav class="tabs" aria-label="Разделы приложения">
-    <button class="tab-button active" data-tab="purchasing">Закупки</button>
-    <button class="tab-button" data-tab="inventory">Склад</button>
-    <button class="tab-button" data-tab="orders">Заказы</button>
-    <button class="tab-button" data-tab="analytics">Аналитика</button>
+    <button class="tab-button active" data-tab="purchasing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18l-2 15H5L3 6 M8 9V5a4 4 0 0 1 8 0v4"/></svg>Закупки</button>
+    <button class="tab-button" data-tab="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10"/></svg>Склад</button>
+    <button class="tab-button" data-tab="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h4"/></svg>Заказы</button>
+    <button class="tab-button" data-tab="analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18 M8 16v-5 M13 16V5 M18 16V8"/></svg>Аналитика</button>
 </nav>
+</aside>
 
 <main>
     <section id="tab-purchasing" class="tab-panel active">
         <div class="section-head">
             <div>
-                <h2>Закупки</h2>
+                <h1>Закупки</h1>
                 <p class="muted">Заказы поставщикам, поставки и приёмка продукции.</p>
             </div>
-            <button class="btn" data-action="purchasing-refresh">Обновить</button>
+            <button class="btn" data-action="purchasing-refresh" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
         </div>
 
-        <div class="grid-2">
-            <article class="card">
-                <h3>Новый заказ поставщику</h3>
-                <label>Поставщик
-                    <select id="supplier-select"></select>
-                </label>
-                <div class="actions">
-                    <button class="btn btn-primary" data-action="purchasing-create-order">Создать черновик</button>
-                </div>
-            </article>
-
-            <article class="card">
-                <h3>Справочники</h3>
-                <div id="reference-lists" class="reference-lists"></div>
-            </article>
+        <div class="toolbar">
+            <label>Поставщик<select id="supplier-select"></select></label>
+            <button id="restock" hidden title="Убрать продукт"></button>
+            <button class="btn-primary" data-action="purchasing-create-order">+ Создать черновик</button>
         </div>
-
-        <article class="card">
-            <div class="card-head">
+        <details><summary>Поставщики и продукты</summary><div id="reference-lists"></div></details>
+        <div class="columns">
+        <article><div class="card-head">
                 <h3>Заказы поставщикам</h3>
                 <span id="supply-orders-count" class="badge badge-neutral">0</span>
             </div>
@@ -64,35 +48,23 @@
             </div>
             <div id="deliveries-list" class="stack"></div>
         </article>
+        </div>
     </section>
 
     <section id="tab-inventory" class="tab-panel">
         <div class="section-head">
             <div>
-                <h2>Склад</h2>
+                <h1>Склад</h1>
                 <p class="muted">Партии, FEFO-расход, инвентаризация и критический запас.</p>
             </div>
-            <button class="btn" data-action="inventory-refresh">Обновить</button>
+            <button class="btn" data-action="inventory-refresh" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
         </div>
 
-        <div class="grid-2">
-            <article class="card">
-                <div class="card-head">
-                    <h3>Критический запас</h3>
-                    <span id="inventory-alerts-count" class="badge badge-neutral">0</span>
-                </div>
-                <div id="inventory-alerts" class="stack"></div>
-            </article>
-
-            <article class="card">
-                <h3>Массовое списание просрочки</h3>
-                <p class="muted">Списать все просроченные партии по всем продуктам.</p>
-                <div class="actions">
-                    <button class="btn btn-danger" data-action="inventory-write-off-all">Списать просрочку</button>
-                </div>
-            </article>
+        <div class="toolbar">
+            <label>Поиск по складу<input type="search" id="search" placeholder="Название продукта"></label>
+            <button class="btn-danger" data-action="inventory-write-off-all">Списать всю просрочку</button>
         </div>
-
+        <div id="inventory-alerts"></div>
         <article class="card">
             <div class="card-head">
                 <h3>Запасы</h3>
@@ -105,36 +77,29 @@
     <section id="tab-orders" class="tab-panel">
         <div class="section-head">
             <div>
-                <h2>Заказы гостей</h2>
+                <h1>Заказы гостей</h1>
                 <p class="muted">Черновики, кухня, готовность позиций и выдача заказов.</p>
             </div>
-            <button class="btn" data-action="orders-refresh">Обновить</button>
+            <button class="btn" data-action="orders-refresh" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
         </div>
 
-        <div class="grid-2">
-            <article class="card">
-                <h3>Новый заказ</h3>
-                <div class="actions">
-                    <button class="btn btn-primary" data-action="orders-create">Создать черновик</button>
-                </div>
-            </article>
-            <article class="card">
-                <h3>Меню</h3>
-                <div id="menu-list" class="menu-list"></div>
-            </article>
-        </div>
-
-        <article class="card">
-            <div class="card-head">
+        <div class="toolbar"><button class="btn-primary" data-action="orders-create">+ Новый заказ</button></div>
+        <details><summary>Меню</summary><div id="menu-list"></div></details>
+        <div class="columns">
+        <article><div class="card-head"><h3>Черновики</h3><small id="draft-count"></small></div>
+            <div class="stack" id="draft-list"></div>
+        </article>
+        <article><div class="card-head">
                 <h3>Кухонная доска</h3>
                 <span id="kitchen-orders-count" class="badge badge-neutral">0</span>
             </div>
             <div id="kitchen-orders-list" class="stack"></div>
         </article>
+        </div>
 
         <article class="card">
             <div class="card-head">
-                <h3>Все заказы</h3>
+                <h3>История</h3>
                 <span id="orders-count" class="badge badge-neutral">0</span>
             </div>
             <div id="orders-list" class="stack"></div>
@@ -144,17 +109,17 @@
     <section id="tab-analytics" class="tab-panel">
         <div class="section-head">
             <div>
-                <h2>Аналитика</h2>
-                <p class="muted">Количество и сумма выданных заказов из ClickHouse.</p>
+                <h1>Аналитика</h1>
+                <p class="muted">Количество и сумма выданных заказов за период · Москва, МСК</p>
             </div>
-            <button class="btn" data-action="analytics-refresh">Обновить</button>
+            <button class="btn" data-action="analytics-refresh" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8"/></svg></button>
         </div>
 
         <article class="card">
-            <h3>Отчёт по выданным заказам</h3>
+            <h3>Период выдачи</h3>
             <form id="analytics-form" class="inline-form">
-                <label>С даты <input id="analytics-from" type="date" required></label>
-                <label>По дату <input id="analytics-to" type="date" required></label>
+                <label>С <input id="analytics-from" type="date" required></label>
+                <label>По <input id="analytics-to" type="date" required></label>
                 <button class="btn btn-primary" type="submit">Показать отчёт</button>
             </form>
             <div id="analytics-result" class="report-result"></div>
