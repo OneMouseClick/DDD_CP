@@ -33,4 +33,29 @@ class PurchasingArchitectureTest {
                     .that().resideInAPackage("..purchasing.infrastructure.web..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("..purchasing.infrastructure.repository..");
+
+    @ArchTest
+    static final ArchRule inventoryDomainIsIndependentOfInfrastructure =
+            noClasses()
+                    .that().resideInAPackage("..inventory.domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework..",
+                            "jakarta.persistence..",
+                            "java.sql..",
+                            "..inventory.application..",
+                            "..inventory.infrastructure..");
+
+    @ArchTest
+    static final ArchRule inventoryApplicationDoesNotDependOnInfrastructure =
+            noClasses()
+                    .that().resideInAPackage("..inventory.application..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("..inventory.infrastructure..");
+
+    @ArchTest
+    static final ArchRule inventoryWebControllersDoNotAccessRepositoriesDirectly =
+            noClasses()
+                    .that().resideInAPackage("..inventory.infrastructure.web..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("..inventory.infrastructure.repository..");
 }

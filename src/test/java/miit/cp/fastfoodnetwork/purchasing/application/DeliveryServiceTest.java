@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ import miit.cp.fastfoodnetwork.purchasing.application.port.out.DeliveryRepositor
 import miit.cp.fastfoodnetwork.purchasing.application.port.out.StockReceptionPort;
 import miit.cp.fastfoodnetwork.purchasing.application.port.out.SupplierGatewayPort;
 import miit.cp.fastfoodnetwork.purchasing.application.port.out.SupplyOrderRepository;
+import miit.cp.fastfoodnetwork.purchasing.application.command.AcceptProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.service.DeliveryService;
 import miit.cp.fastfoodnetwork.purchasing.domain.Delivery;
 import miit.cp.fastfoodnetwork.purchasing.domain.DeliveryStatus;
@@ -44,8 +46,9 @@ class DeliveryServiceTest {
     @Test
     void acceptanceCallsStockReceptionOnce() {
         Delivery delivery = saveCheckedDelivery(InspectionResult.PASSED);
+        LocalDate expiryDate = LocalDate.of(2026, 12, 31);
 
-        Delivery accepted = service.acceptProducts(delivery.getId());
+        Delivery accepted = service.acceptProducts(command(delivery, expiryDate));
 
         assertEquals(DeliveryStatus.ACCEPTED, accepted.getStatus());
         assertNotNull(accepted.getStockReceptionId());
@@ -54,15 +57,16 @@ class DeliveryServiceTest {
         assertEquals(
                 delivery.getId() + ":" + delivery.getLines().getFirst().id(),
                 stockReception.lastRequest.lines().getFirst().idempotencyKey());
+        assertEquals(expiryDate, stockReception.lastRequest.lines().getFirst().expiryDate());
     }
 
     @Test
     void repeatedAcceptanceDoesNotCallStockReceptionAgain() {
         Delivery delivery = saveCheckedDelivery(InspectionResult.PASSED);
-        service.acceptProducts(delivery.getId());
+        service.acceptProducts(command(delivery, LocalDate.of(2026, 12, 31)));
 
         assertThrows(InvalidStateException.class,
-                () -> service.acceptProducts(delivery.getId()));
+                () -> service.acceptProducts(command(delivery, LocalDate.of(2026, 12, 31))));
         assertEquals(1, stockReception.calls);
     }
 
@@ -72,7 +76,7 @@ class DeliveryServiceTest {
         stockReception.failure = new IllegalStateException("Склад недоступен");
 
         assertThrows(IllegalStateException.class,
-                () -> service.acceptProducts(delivery.getId()));
+                () -> service.acceptProducts(command(delivery, LocalDate.of(2026, 12, 31))));
         assertEquals(
                 DeliveryStatus.CHECKED,
                 deliveries.findById(delivery.getId()).orElseThrow().getStatus());
@@ -106,6 +110,12 @@ class DeliveryServiceTest {
         delivery.check(result, "Проверено", NOW.plusSeconds(3));
         deliveries.save(delivery);
         return delivery;
+    }
+
+    private AcceptProductsCommand command(Delivery delivery, LocalDate expiryDate) {
+        return new AcceptProductsCommand(
+                delivery.getId(),
+                Map.of(delivery.getLines().getFirst().id(), expiryDate));
     }
 
     private static final class CountingStockReception implements StockReceptionPort {

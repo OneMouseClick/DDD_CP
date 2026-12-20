@@ -3,9 +3,11 @@ package miit.cp.fastfoodnetwork.purchasing.infrastructure.web;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import miit.cp.fastfoodnetwork.purchasing.application.command.AcceptProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.CheckProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.DispatchDeliveryCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.port.in.DeliveryUseCase;
+import miit.cp.fastfoodnetwork.purchasing.infrastructure.web.dto.AcceptProductsRequest;
 import miit.cp.fastfoodnetwork.purchasing.infrastructure.web.dto.CheckProductsRequest;
 import miit.cp.fastfoodnetwork.purchasing.infrastructure.web.dto.DeliveryResponse;
 import miit.cp.fastfoodnetwork.purchasing.infrastructure.web.dto.DispatchDeliveryRequest;
@@ -61,8 +63,11 @@ public class DeliveryController {
     }
 
     @PostMapping("/{id}/accept")
-    public DeliveryResponse accept(@PathVariable UUID id) {
-        return PurchasingDtoMapper.toResponse(deliveryUseCase.acceptProducts(id));
+    public DeliveryResponse accept(
+            @PathVariable UUID id,
+            @Valid @RequestBody AcceptProductsRequest request) {
+        return PurchasingDtoMapper.toResponse(deliveryUseCase.acceptProducts(
+                new AcceptProductsCommand(id, request.expiryDates())));
     }
 
     @PostMapping("/{id}/reject")

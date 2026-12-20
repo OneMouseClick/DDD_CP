@@ -1,6 +1,7 @@
 package miit.cp.fastfoodnetwork.purchasing.application.port.out;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,6 +21,7 @@ public interface StockReceptionPort {
             UUID productId,
             String productName,
             String unit,
-            BigDecimal quantity) {
+            BigDecimal quantity,
+            LocalDate expiryDate) {
     }
 }

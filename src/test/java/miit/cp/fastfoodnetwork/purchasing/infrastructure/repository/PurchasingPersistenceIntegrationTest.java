@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 import miit.cp.fastfoodnetwork.purchasing.application.command.AddSupplyOrderLineCommand;
+import miit.cp.fastfoodnetwork.purchasing.application.command.AcceptProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.CheckProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.CreateSupplyOrderCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.DispatchDeliveryCommand;
@@ -29,7 +31,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 class PurchasingPersistenceIntegrationTest {
 
     private static final UUID SUPPLIER_ID =
@@ -72,14 +74,20 @@ class PurchasingPersistenceIntegrationTest {
         deliveryUseCase.registerArrival(delivery.getId());
         deliveryUseCase.checkProducts(
                 new CheckProductsCommand(delivery.getId(), InspectionResult.PASSED, "Годно"));
-        Delivery accepted = deliveryUseCase.acceptProducts(delivery.getId());
+        Delivery accepted = deliveryUseCase.acceptProducts(new AcceptProductsCommand(
+                delivery.getId(),
+                java.util.Map.of(
+                        delivery.getLines().getFirst().id(), LocalDate.of(2026, 12, 31))));
 
         assertEquals(DeliveryStatus.ACCEPTED, accepted.getStatus());
         assertNotNull(accepted.getStockReceptionId());
         assertEquals(new BigDecimal("12.500"),
                 accepted.getLines().getFirst().quantity().value());
         assertThrows(InvalidStateException.class,
-                () -> deliveryUseCase.acceptProducts(delivery.getId()));
+                () -> deliveryUseCase.acceptProducts(new AcceptProductsCommand(
+                        delivery.getId(),
+                        java.util.Map.of(
+                                delivery.getLines().getFirst().id(), LocalDate.of(2026, 12, 31)))));
         assertEquals(
                 accepted.getStockReceptionId(),
                 deliveryUseCase.get(delivery.getId()).getStockReceptionId());

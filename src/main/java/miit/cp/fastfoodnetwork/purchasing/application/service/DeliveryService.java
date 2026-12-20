@@ -1,8 +1,11 @@
 package miit.cp.fastfoodnetwork.purchasing.application.service;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import miit.cp.fastfoodnetwork.purchasing.application.command.AcceptProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.CheckProductsCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.command.DispatchDeliveryCommand;
 import miit.cp.fastfoodnetwork.purchasing.application.port.in.DeliveryUseCase;
@@ -77,18 +80,32 @@ public class DeliveryService implements DeliveryUseCase {
     }
 
     @Override
-    public Delivery acceptProducts(UUID deliveryId) {
-        Delivery delivery = loadDelivery(deliveryId);
+    public Delivery acceptProducts(AcceptProductsCommand command) {
+        if (command == null || command.deliveryId() == null) {
+            throw new InvalidDataException("Команда приёмки и идентификатор поставки обязательны");
+        }
+        Delivery delivery = loadDelivery(command.deliveryId());
         delivery.validateAcceptance();
+        Map<UUID, LocalDate> expiryDates = command.expiryDates() == null
+                ? Map.of()
+                : command.expiryDates();
         UUID receptionId = UUID.nameUUIDFromBytes(
                 ("stock-reception:" + delivery.getId()).getBytes(StandardCharsets.UTF_8));
         List<Line> lines = delivery.getLines().stream()
-                .map(line -> new Line(
-                        delivery.getId() + ":" + line.id(),
-                        line.productId(),
-                        line.productName(),
-                        line.unit(),
-                        line.quantity().value()))
+                .map(line -> {
+                    LocalDate expiryDate = expiryDates.get(line.id());
+                    if (expiryDate == null) {
+                        throw new InvalidDataException(
+                                "Для строки поставки не указан срок годности");
+                    }
+                    return new Line(
+                            delivery.getId() + ":" + line.id(),
+                            line.productId(),
+                            line.productName(),
+                            line.unit(),
+                            line.quantity().value(),
+                            expiryDate);
+                })
                 .toList();
         UUID confirmedReceptionId = stockReceptionPort.receive(new StockReceptionRequest(
                 receptionId, delivery.getId(), delivery.getSupplierId(), lines));
