@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FastFood Network</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="topbar">
+    <div>
+        <h1>FastFood Network</h1>
+        <p class="muted">Единое веб-приложение ресторанной сети</p>
+    </div>
+    <span class="badge badge-neutral">FastFood Network</span>
+</header>
+
+<nav class="tabs" aria-label="Разделы приложения">
+    <button class="tab-button active" data-tab="purchasing">Закупки</button>
+    <button class="tab-button" data-tab="inventory">Склад</button>
+    <button class="tab-button" data-tab="orders">Заказы</button>
+    <button class="tab-button" data-tab="analytics">Аналитика</button>
+</nav>
+
+<main>
+    <section id="tab-purchasing" class="tab-panel active">
+        <div class="section-head">
+            <div>
+                <h2>Закупки</h2>
+                <p class="muted">Заказы поставщикам, поставки и приёмка продукции.</p>
+            </div>
+            <button class="btn" data-action="purchasing-refresh">Обновить</button>
+        </div>
+
+        <div class="grid-2">
+            <article class="card">
+                <h3>Новый заказ поставщику</h3>
+                <label>Поставщик
+                    <select id="supplier-select"></select>
+                </label>
+                <div class="actions">
+                    <button class="btn btn-primary" data-action="purchasing-create-order">Создать черновик</button>
+                </div>
+            </article>
+
+            <article class="card">
+                <h3>Справочники</h3>
+                <div id="reference-lists" class="reference-lists"></div>
+            </article>
+        </div>
+
+        <article class="card">
+            <div class="card-head">
+                <h3>Заказы поставщикам</h3>
+                <span id="supply-orders-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="supply-orders-list" class="stack"></div>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <h3>Поставки</h3>
+                <span id="deliveries-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="deliveries-list" class="stack"></div>
+        </article>
+    </section>
+
+    <section id="tab-inventory" class="tab-panel">
+        <div class="section-head">
+            <div>
+                <h2>Склад</h2>
+                <p class="muted">Партии, FEFO-расход, инвентаризация и критический запас.</p>
+            </div>
+            <button class="btn" data-action="inventory-refresh">Обновить</button>
+        </div>
+
+        <div class="grid-2">
+            <article class="card">
+                <div class="card-head">
+                    <h3>Критический запас</h3>
+                    <span id="inventory-alerts-count" class="badge badge-neutral">0</span>
+                </div>
+                <div id="inventory-alerts" class="stack"></div>
+            </article>
+
+            <article class="card">
+                <h3>Массовое списание просрочки</h3>
+                <p class="muted">Списать все просроченные партии по всем продуктам.</p>
+                <div class="actions">
+                    <button class="btn btn-danger" data-action="inventory-write-off-all">Списать просрочку</button>
+                </div>
+            </article>
+        </div>
+
+        <article class="card">
+            <div class="card-head">
+                <h3>Запасы</h3>
+                <span id="stock-items-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="stock-items-list" class="stack"></div>
+        </article>
+    </section>
+
+    <section id="tab-orders" class="tab-panel">
+        <div class="section-head">
+            <div>
+                <h2>Заказы гостей</h2>
+                <p class="muted">Черновики, кухня, готовность позиций и выдача заказов.</p>
+            </div>
+            <button class="btn" data-action="orders-refresh">Обновить</button>
+        </div>
+
+        <div class="grid-2">
+            <article class="card">
+                <h3>Новый заказ</h3>
+                <div class="actions">
+                    <button class="btn btn-primary" data-action="orders-create">Создать черновик</button>
+                </div>
+            </article>
+            <article class="card">
+                <h3>Меню</h3>
+                <div id="menu-list" class="menu-list"></div>
+            </article>
+        </div>
+
+        <article class="card">
+            <div class="card-head">
+                <h3>Кухонная доска</h3>
+                <span id="kitchen-orders-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="kitchen-orders-list" class="stack"></div>
+        </article>
+
+        <article class="card">
+            <div class="card-head">
+                <h3>Все заказы</h3>
+                <span id="orders-count" class="badge badge-neutral">0</span>
+            </div>
+            <div id="orders-list" class="stack"></div>
+        </article>
+    </section>
+
+    <section id="tab-analytics" class="tab-panel">
+        <div class="section-head">
+            <div>
+                <h2>Аналитика</h2>
+                <p class="muted">Количество и сумма выданных заказов из ClickHouse.</p>
+            </div>
+            <button class="btn" data-action="analytics-refresh">Обновить</button>
+        </div>
+
+        <article class="card">
+            <h3>Отчёт по выданным заказам</h3>
+            <form id="analytics-form" class="inline-form">
+                <label>С даты <input id="analytics-from" type="date" required></label>
+                <label>По дату <input id="analytics-to" type="date" required></label>
+                <button class="btn btn-primary" type="submit">Показать отчёт</button>
+            </form>
+            <div id="analytics-result" class="report-result"></div>
+        </article>
+    </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
