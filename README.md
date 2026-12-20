@@ -2,6 +2,8 @@
 
 Учебный проект по DDD. Реализованы контексты `Purchasing`, `Inventory`, `Orders`, аналитическое чтение завершённых заказов из ClickHouse и единый веб-интерфейс.
 
+Подробное обоснование архитектуры, паттернов и проверок: `docs/architecture.md`.
+
 ## Архитектура
 
 - Модульный монолит Spring Boot. Контексты `purchasing`, `inventory`, `orders` и `analytics` разделены по пакетам.
@@ -24,6 +26,28 @@
 - `APP_ANALYTICS_CLICKHOUSE_SCHEMA` — создавать ли таблицу `completed_orders` при старте (по умолчанию `true`).
 
 Схема PostgreSQL и демонстрационные справочники создаются Flyway-миграциями из `src/main/resources/db/migration`. DDL аналитической витрины ClickHouse находится в `src/main/resources/db/clickhouse/V1__create_completed_orders.sql`; если ClickHouse недоступен при старте, приложение продолжает работать, а схема создаётся перед первой доставкой outbox-сообщения.
+
+## Запуск через Docker Compose
+
+В каталоге `fastfoodnetwork`:
+
+```bash
+docker compose up -d --build
+```
+
+Будут запущены PostgreSQL, pgAdmin, ClickHouse и приложение:
+
+- приложение и веб-интерфейс — `http://localhost:8080/`;
+- pgAdmin — `http://localhost:5050/`, email `admin@fastfood.com`, пароль `admin`; сервер PostgreSQL: host `postgres`, port `5432`, database `fastfoodnetwork`, user/password `fastfood`;
+- ClickHouse HTTP — `http://localhost:8123/`.
+
+Если запускать приложение локально без compose, сначала поднимите только базы:
+
+```bash
+docker compose up -d postgres clickhouse
+```
+
+Остановка: `docker compose down`, полное удаление данных: `docker compose down -v`.
 
 ## Веб-интерфейс
 
@@ -131,9 +155,9 @@
 - `CustomerOrderTest`, `CustomerOrderServiceTest` — переходы статусов, фиксация состава, снимок цены и создание outbox-события.
 - `CustomerOrderControllerTest` — REST-контракт Orders и обработка ошибок.
 - `CompletedOrdersReportServiceTest` — границы периода отчёта в часовом поясе ресторана.
-- `OutboxMessageProcessorTest` — успешная доставка и планирование повтора при ошибке ClickHouse.
+- `OutboxMessageProcessorTest` — успешная доставка, планирование повтора при ошибке и восстановление доставки после восстановления ClickHouse.
 - `OrdersOutboxIntegrationTest` — сохранение заказа и outbox-события в PostgreSQL, защита от повторной выдачи.
 
 Testcontainers-тесты автоматически пропускаются, если Docker недоступен. Для их выполнения нужен запущенный Docker.
 
-Команда запуска тестов и сборки (выполняется вручную): `./mvnw test` и `./mvnw package`.
+Команда запуска тестов и сборки (выполняется вручную): `./mvnw test` и `./mvnw package`. Локальный запуск после старта PostgreSQL и ClickHouse: `./mvnw spring-boot:run`.

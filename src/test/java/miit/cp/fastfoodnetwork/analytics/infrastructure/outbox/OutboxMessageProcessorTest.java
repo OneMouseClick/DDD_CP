@@ -1,6 +1,7 @@
 package miit.cp.fastfoodnetwork.analytics.infrastructure.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +49,28 @@ class OutboxMessageProcessorTest {
         assertEquals(false, repository.processed);
     }
 
+    @Test
+    void failedDeliveryRecoversOnSubsequentAttempt() {
+        InMemoryEventOutbox repository = new InMemoryEventOutbox(message());
+        RecordingProjection projection = new RecordingProjection();
+        projection.failure = new IllegalStateException("ClickHouse unavailable");
+        OutboxMessageProcessor processor = new OutboxMessageProcessor(
+                repository, projection, noSchemaConfiguration());
+
+        processor.process(EVENT_ID);
+
+        assertFalse(repository.processed);
+        assertEquals(1, repository.attempts);
+        assertNotNull(repository.lastError);
+
+        projection.failure = null;
+        processor.process(EVENT_ID);
+
+        assertTrue(repository.processed);
+        assertEquals(2, projection.calls);
+        assertEquals(1, repository.attempts);
+    }
+
     private EventOutboxPort.OutboxEvent message() {
         return new EventOutboxPort.OutboxEvent(
                 EVENT_ID,
@@ -84,7 +107,7 @@ class OutboxMessageProcessorTest {
 
     private static final class InMemoryEventOutbox implements EventOutboxPort {
 
-        private final EventOutboxPort.OutboxEvent message;
+        private EventOutboxPort.OutboxEvent message;
         private boolean processed;
         private int attempts;
         private Instant nextAttemptAt;
@@ -115,6 +138,12 @@ class OutboxMessageProcessorTest {
             this.attempts = attempts;
             this.nextAttemptAt = nextAttemptAt;
             this.lastError = lastError;
+            this.message = new EventOutboxPort.OutboxEvent(
+                    message.id(),
+                    message.orderId(),
+                    message.totalAmount(),
+                    message.occurredAt(),
+                    attempts);
         }
     }
 }
