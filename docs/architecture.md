@@ -50,7 +50,7 @@ ArchUnit-правила `PurchasingArchitectureTest` запрещают доме
 - `Orders`: `CustomerOrderUseCase`, `CustomerOrderRepository`, `MenuCatalogPort`, `OrderOutboxPort`;
 - `Analytics`: `CompletedOrdersReportUseCase`, `CompletedOrdersQueryPort`, `CompletedOrdersProjectionPort`, `EventOutboxPort`.
 
-Домен содержит инварианты и не знает о способе хранения или транспорта. JPA-сущности и Spring Data репозитории находятся в `infrastructure.repository`, REST-контроллеры — в `infrastructure.web`.
+Домен содержит инварианты и не знает о способе хранения или транспорта. JPA-сущности и Spring Data репозитории находятся в `infrastructure.repository`, REST-контроллеры — в `infrastructure.web`. Для склада разделены доменная версия запаса (`version`), которую проверяет инвентаризация, и JPA-версия строки (`lock_version`) для optimistic locking; это позволяет фиксировать изменения дочерних партий, не смешивая бизнес-смысл версии с механизмом хранения.
 
 ### 3.2. CQRS
 
@@ -86,7 +86,7 @@ CQRS применён для отчёта по выданным заказам:
 
 - Доменные ошибки представлены `InvalidDataException`, `InvalidStateException`, `NotFoundException`.
 - `GlobalExceptionHandler` преобразует их в `400`, `409`, `404` с единым форматом `ApiErrorResponse`.
-- Конкурентные изменения JPA защищены `@Version` и обрабатываются как `409 CONCURRENT_MODIFICATION`.
+- Конкурентные изменения JPA защищены `@Version` и обрабатываются как `409 CONCURRENT_MODIFICATION`; у `StockItemJpaEntity` для этого используется отдельное поле `lockVersion`, не совпадающее с доменной `version`.
 - Приёмка продукции идемпотентна по `(product_id, source_key)` в `Inventory`, поэтому повторная обработка строки поставки не удваивает запас.
 - Outbox гарантирует отсутствие потери события при успешной транзакции заказа; relay восстанавливает доставку после сбоя ClickHouse.
 
@@ -96,7 +96,7 @@ CQRS применён для отчёта по выданным заказам:
 | --- | --- | --- |
 | Границы контекстов | Пакеты контекстов и Ports & Adapters | `PurchasingArchitectureTest` |
 | Закупка и приёмка в Inventory | `InventoryStockReceptionAdapter`, порт `StockReceptionPort` | `SupplyOrderServiceTest`, `PurchasingPersistenceIntegrationTest` |
-| FEFO, просрочка, инвентаризация | Домен `StockItem`, `StockBatch`, `InventoryCount` | `StockItemTest`, `InventoryServiceTest` |
+| FEFO, просрочка, инвентаризация | Домен `StockItem`, `StockBatch`, `InventoryCount`; доменная `version` и JPA `lock_version` | `StockItemTest`, `InventoryServiceTest`, миграция `V6__stock_lock_version.sql` |
 | Жизненный цикл заказа | Агрегат `CustomerOrder` | `CustomerOrderTest`, `CustomerOrderServiceTest` |
 | Выдача заказа создаёт outbox | `CustomerOrderService.complete()` и `OrderOutboxPort` | `CustomerOrderServiceTest`, `OrdersOutboxIntegrationTest` |
 | CQRS-отчёт из ClickHouse | `CompletedOrdersReportService`, `ClickHouseCompletedOrdersQueryAdapter` | `CompletedOrdersReportServiceTest` |
